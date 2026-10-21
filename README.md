@@ -2,7 +2,7 @@
 
 OpenWrt 路由器 PassWall 一键安装脚本。
 
-## 一键安装（二选一）
+## 一键安装
 
 **v1（经典版）**：
 
@@ -14,6 +14,12 @@ wget -O - https://raw.githubusercontent.com/d5f6y7/passwall/main/install.sh | sh
 
 ```sh
 wget -O - https://raw.githubusercontent.com/d5f6y7/passwall/main/install-v2.sh | sh
+```
+
+**MG1300 官固专用（PassWall v1 + 仅 sing-box 离线包）**：仅限 GL-MG1300 原厂固件 4.10.x，自动下载离线包、校验 sha256 并安装，详情见 [mg1300-singbox/README.md](mg1300-singbox/README.md)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300.sh | sh
 ```
 
 注意：v1 和 v2 不要同时装，装之前先把另一个卸掉。
