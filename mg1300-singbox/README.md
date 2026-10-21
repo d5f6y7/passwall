@@ -8,18 +8,100 @@
 - /overlay 剩余空间 ≥ 60MB（全部装完约占 50MB，其中 sing-box 二进制约 48MB；若还没装 LuCI，再加约 4MB）
 - 其他机型/系统不要装：里面的 kmod 是按 GL 这颗内核的 vermagic（0098f055…）配的
 
-## 装法
+## 详细安装教程
 
-把 `.run` 传上路由器（scp 或 GL 后台的文件上传都行），然后：
+### 第 0 步：装前确认
+
+1. 打开 GL 管理后台（默认 `http://192.168.8.1`），确认机型是 **GL-MG1300**、固件是 **4.10.x**。机型或固件不对不要装（脚本会自检拦截）。
+2. 到 GitHub Release 下载安装包：https://github.com/d5f6y7/passwall/releases/tag/mg1300-sb-26.10.16 （下 `.run` 那个文件）。
+
+### 第 1 步：把 .run 传上路由器
+
+任选一种：
+
+- **办法 A（命令行 scp）**：在电脑上进到 .run 所在目录，执行
+  ```sh
+  scp passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.run root@192.168.8.1:/root/
+  ```
+  密码是 GL 后台的管理员密码。如果你的路由器网关改过，IP 换成实际网关。
+- **办法 B（Windows 图形工具）**：用 WinSCP，文件协议选 SCP，主机名 `192.168.8.1`，用户名 `root`，密码同上，登录后把 .run 拖到 `/root/` 目录。
+- **办法 C（U 盘）**：把 .run 拷到 U 盘插上路由器，再用 SSH 登录后 `ls /mnt` 找到挂载目录，`cp /mnt/<挂载目录>/passwall_*.run /root/`。
+
+### 第 2 步：SSH 登录路由器
 
 ```sh
+ssh root@192.168.8.1
+```
+
+密码同 GL 后台密码（输密码时屏幕不显示是正常的）。GL 官固默认开着 LAN 口 SSH，不用另外开。
+
+登录后先看一眼剩余空间：`df -h /overlay`，可用要 ≥ 60MB。
+
+### 第 3 步：运行安装
+
+```sh
+cd /root
 chmod +x passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.run
 ./passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.run
 ```
 
-装完开 LuCI → 服务 → PassWall。官固没预装 LuCI，脚本会先把固件自带的 `/etc/luci_ipks` 里那套 LuCI 装上（GL 官方留的按需安装包），再装 PassWall。
+过程说明（全程离线，不用任何网络）：
 
-也有同内容的 `.tar.gz` 版：解开后跑里面的 `install.sh`，效果一样。
+1. 先自检机型/架构/版本/剩余空间，不符会直接停并说明原因；
+2. 还没 LuCI 的话，先把固件自带的 `/etc/luci_ipks` 里那套 LuCI 装上（GL 官方留的按需安装包），会刷出一串 ipk 安装记录，正常；
+3. 再按依赖顺序装 16 个包：kmod × 4 → libyaml/lyaml → coreutils → chinadns-ng 等小工具 → sing-box → PassWall 本体和中文包。已经装着的会显示 `skip`；
+4. 最后重启 rpcd/uhttpd。看到这行就是装好了：
+   ```
+   DONE: PassWall 26.10.16 with sing-box version 1.14.3
+   ```
+
+若看到 `FINISHED WITH WARNINGS`，往上翻 WARN 行对照下面「常见问题」。
+
+（同目录的 `.tar.gz` 版等效：解开后跑里面的 `install.sh` 即可。）
+
+### 第 4 步：进 LuCI
+
+浏览器打开 `http://192.168.8.1/cgi-bin/luci`（或在 GL 后台 → 更多设置 → 高级设置 里进 LuCI），用户名 `root`、密码同 GL 后台密码。菜单里应该能看到 **服务 → PassWall**。
+
+### 第 5 步：PassWall 第一次配置
+
+1. **加节点**：服务 → PassWall → 节点列表。
+   - 有订阅：在「节点订阅」里加订阅链接更新即可；
+   - 手动加：「添加」→ **类型选 Sing-Box**，再按你的节点协议填服务器、端口、密码/UUID 等，保存。
+   - 注意：从外面导入的节点如果被设成了 **Xray 内核**，本包没装 xray-core，起不来——编辑节点把内核改成 sing-box。
+2. **基本设置**：回到 PassWall 主页面 →
+   - 打开「主开关」；
+   - TCP 节点、UDP 节点选好刚才的节点；
+   - TCP 代理模式按需选（常用：绕过中国大陆 / GFW 列表）；
+   - DNS 用默认（ChinaDNS-NG 分流）即可；
+   - 点「保存 & 应用」。
+3. **看状态**：主页面「运行状态」显示运行中，节点列表里点节点的「测试」能测出延迟，就通了。
+
+### 第 6 步：验证
+
+连着这台路由器的手机/电脑打开一个平时上不了的网站，能开即成功。也可以 SSH 里看日志：`logread | grep -i passwall | tail`。
+
+### 常见问题
+
+| 现象 | 原因 / 解决 |
+|---|---|
+| `ABORT: this package targets OpenWrt 22.03.4...` | 不是 MG1300 官固（或是刷了第三方固件）。不要强装，`FORCE=1` 也救不了 kmod 不匹配。 |
+| `ABORT: /overlay free space...` | 空间不足 60MB。先在 GL 后台删无用插件，或恢复出厂后再装。 |
+| 装 kmod 时报错 | 固件不是 4.10.x（内核不是 5.10.176）。把官固升/降回 4.10.x 再装。 |
+| 装完 LuCI 打不开 | SSH 执行 `/etc/init.d/uhttpd restart`；还不行换浏览器无痕窗口，或清缓存。确认装上了：`opkg list-installed \| grep luci-base`。 |
+| 节点起不来 / 一直转圈 | 多数是节点内核选了 Xray。编辑节点改成 sing-box（类型选 Sing-Box、内核选 sing-box）。 |
+| 开了 PassWall 后全屋没网 | 先到基本设置关主开关保存恢复网络，再查节点是否可用、DNS 设置是否被改乱；紧急情况 SSH 跑 `/etc/init.d/passwall stop`。 |
+| 升级官固后 PassWall 失效 | 新固件若换了内核版本，kmod 就对不上，需要等对应新版本安装包，不要硬装旧包。 |
+
+### 卸载
+
+SSH 里执行：
+
+```sh
+opkg remove luci-app-passwall luci-i18n-passwall-zh-cn sing-box
+```
+
+其余小依赖留着无害；LuCI 可留着继续用。
 
 ## 里面有什么
 
@@ -47,4 +129,3 @@ PassWall v1 的 Sing-Box 节点类型覆盖：Socks、HTTP、Shadowsocks（含 S
 - 只有 sing-box 一个内核：在节点和全局设置里凡是要选内核的地方选 sing-box；选了 Xray 的节点会起不来（没装 xray-core，这是故意的——128MB 闪存/内存只够养一个大内核）。
 - 透明代理走 nftables（官固是 firewall4，脚本装的 kmod-nft-tproxy/kmod-nft-socket 就是为这个）。
 - sing-box 首次用分流/规则集功能时，PassWall 会自己去下载 geo 数据；纯节点代理不需要。
-- 卸载：`opkg remove luci-app-passwall sing-box` 即可，其余小依赖留着无害。
