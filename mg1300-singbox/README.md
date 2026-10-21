@@ -10,6 +10,20 @@
 
 ## 详细安装教程
 
+### 一键安装（最省事，路由器要能联网）
+
+SSH 登录路由器（登录方法见下面第 2 步），跑一行：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300.sh | sh
+```
+
+没有 curl 时用 wget 版：`wget -qO- https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300.sh | sh`
+
+脚本会自动做完这些事：自检机型/系统 → 从 Release 下载 .run → 校验 sha256（b7a0baaf…，对不上会删掉并停）→ 运行安装 → 装完自动删下载的包腾空间。之后的安装过程和下面手动装法第 3 步完全一样。路由器连不上 GitHub 时下载会失败，那就走下面的手动离线装法（.run 本身是离线包，不需要路由器有网）。
+
+### 手动安装（离线）
+
 ### 第 0 步：装前确认
 
 1. 打开 GL 管理后台（默认 `http://192.168.8.1`），确认机型是 **GL-MG1300**、固件是 **4.10.x**。机型或固件不对不要装（脚本会自检拦截）。

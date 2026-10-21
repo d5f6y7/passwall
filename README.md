@@ -33,6 +33,7 @@ https://github.com/Openwrt-Passwall/openwrt-passwall-build
 
 GL-MG1300 原厂固件 4.10.x 用离线包安装（全离线，不用 opkg update）：
 
-- 下载：[Release mg1300-sb-26.10.16](https://github.com/d5f6y7/passwall/releases/tag/mg1300-sb-26.10.16)，把 `.run` 传上路由器 `chmod +x` 后直接运行
+- 一键安装（路由器能联网时）：SSH 登录后跑一行 `curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300.sh | sh`，自动下载、校验并安装
+- 手动安装：下载 [Release mg1300-sb-26.10.16](https://github.com/d5f6y7/passwall/releases/tag/mg1300-sb-26.10.16)，把 `.run` 传上路由器 `chmod +x` 后直接运行（全离线）
 - 内容：PassWall v1 26.10.16 + sing-box 1.14.3（仅此一个内核），详细安装教程与协议覆盖见 [mg1300-singbox/README.md](mg1300-singbox/README.md)
 - 构建源码（install.sh / stub.sh / build.sh）在 [mg1300-singbox/](mg1300-singbox/) 目录
