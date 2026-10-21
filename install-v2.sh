@@ -25,6 +25,9 @@ if [ -z "$RELEASE" ]; then
     RELEASE="21.02"
 fi
 ARCH="$DISTRIB_ARCH"
+# 架构映射：SourceForge 的 feed 目录没有 neon-vfpv4 后缀（如 BE3600 官固报的
+# aarch64_cortex-a53_neon-vfpv4，源里只有 aarch64_cortex-a53），直接拼会 404
+case "$ARCH" in aarch64_cortex-a53*) ARCH="aarch64_cortex-a53" ;; esac
 FEED_BASE="https://master.dl.sourceforge.net/project/openwrt-passwall-build/releases/packages-${RELEASE}/${ARCH}"
 echo "软件源：$FEED_BASE"
 echo ""
