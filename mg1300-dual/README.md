@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300
 
 ## 内容
 
-- PassWall 26.10.16 官方 22.03 构建 + sing-box 1.14.3（自编，标签 with_gvisor/with_quic/with_utls/with_clash_api/with_wireguard）+ **xray-core 26.10.17**（官方 mips32le softfloat 静态二进制）+ **xray-geodata 26.10.17**（geoip.dat / geosite.dat）。
+- PassWall 26.10.16 官方 22.03 构建 + sing-box 1.14.3（自编，标签 with_gvisor/with_quic/with_utls/with_clash_api/with_wireguard）+ **xray-core 26.10.21**（官方 mips32le softfloat 静态二进制）+ **xray-geodata 26.10.21**（geoip.dat / geosite.dat）。
 - 其余依赖与 sing-box 版相同：GL 官方源的 userspace 包与 4 个 kmod（vermagic 对官固 5.10.176 内核）、ImmortalWrt 23.05 源的小工具；LuCI 装机时从设备 /etc/luci_ipks 取。
 
 ## 协议覆盖（对 full.sh 的 9 组合为 8/9）
@@ -29,4 +29,4 @@ curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300
 
 把 18 个 ipk 放进 `dl/`（清单见 build.sh），运行 `./build.sh`，产出 `passwall_26.10.16-dual_mipsel_24kc_openwrt-22.03-mg1300.run` 与同内容 `.tar.gz`。
 
-xray 两个 ipk 的做法：从 XTLS 官方 release 下载 `Xray-linux-mips32le.zip`（v26.10.17，sha256 9ad6e49a48b55a71ec2976f3893f506cd96f11ae4ac672b28f179adff5a25a11），取其中的 `xray_softfloat` 作 /usr/bin/xray 打成 xray-core，geoip.dat + geosite.dat 打成 xray-geodata（ar 格式 ipk，control 与本仓 RunFilesBuilder 工作流里的一致）。
+xray 两个 ipk 的做法：从 XTLS 官方 release 下载 `Xray-linux-mips32le.zip`（v26.10.21，sha256 1e9953aecee4024d9da6427a42929817b53d1660f5122ec6b22629e11cab4012），取其中的 `xray_softfloat` 作 /usr/bin/xray 打成 xray-core，geoip.dat + geosite.dat 打成 xray-geodata（ar 格式 ipk，control 与本仓 RunFilesBuilder 工作流里的一致）。

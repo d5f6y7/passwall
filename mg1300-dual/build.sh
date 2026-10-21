@@ -22,8 +22,8 @@ ipt2socks_1.1.4-2_mipsel_24kc.ipk
 microsocks_1.0.5-1_mipsel_24kc.ipk
 tcping_2020-07-04-db910183-1_mipsel_24kc.ipk
 sing-box_1.14.3-1_mipsel_24kc.ipk
-xray-core_26.10.17-1_mipsel_24kc.ipk
-xray-geodata_26.10.17-1_all.ipk
+xray-core_26.10.21-1_mipsel_24kc.ipk
+xray-geodata_26.10.21-1_all.ipk
 luci-app-passwall_26.10.16_all.ipk
 luci-i18n-passwall-zh-cn_26.10.16_all.ipk
 "
