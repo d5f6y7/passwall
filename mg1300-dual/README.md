@@ -2,6 +2,14 @@
 
 组装 GL-MG1300 官固（OpenWrt 22.03.4 / mipsel_24kc）专用的 PassWall v1 离线 .run —— **双内核版**，与 `../mg1300-singbox/` 的仅 sing-box 版分开，两者不要混用。
 
+## 一键安装（路由器能联网时）
+
+SSH 登录路由器后跑一行，自动下载离线包、校验 sha256 并安装（装过仅 sing-box 版的可直接跑，已装的包自动跳过，只补 xray 部分）：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300-dual.sh | sh
+```
+
 ## 内容
 
 - PassWall 26.10.16 官方 22.03 构建 + sing-box 1.14.3（自编，标签 with_gvisor/with_quic/with_utls/with_clash_api/with_wireguard）+ **xray-core 26.10.17**（官方 mips32le softfloat 静态二进制）+ **xray-geodata 26.10.17**（geoip.dat / geosite.dat）。
