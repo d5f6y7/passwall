@@ -23,31 +23,48 @@ fi
 KVER="$(uname -r)"
 [ "$KVER" != "5.10.176" ] && echo "WARN: running kernel is $KVER; bundled kmods are for 5.10.176 (GL build 0098f055f625808a4da8751910d9991b)."
 
+installed() { opkg list-installed 2>/dev/null | grep -q "^$1 - "; }
+
 # --- free space guard ---
-# Payload is ~112MB logical, but the stock UBIFS overlay compresses: the big
-# binaries/data measure ~35MB physical (sing-box 47.8->14.0MB, xray 34.3->10.7MB,
-# geoip+geosite 27.8->7.2MB at gzip-9). 50MB free is a safe floor; LuCI stash
-# adds ~4MB logical if LuCI is absent.
+# Judge by what is actually left to install, not a flat floor: sum the sizes of
+# the bundled ipks whose packages are not installed yet (x1.15 headroom for
+# opkg's working files, +4MB slack; +6MB more if the GL LuCI stash still has
+# to be installed from /etc/luci_ipks). Physical usage on the stock UBIFS
+# overlay tracks the ipk file sizes closely (the payload is pre-compressed).
+NEEDKB=4096
+for f in "$IPKDIR"/*.ipk; do
+	[ -f "$f" ] || continue
+	pname="$(basename "$f")"
+	pname="${pname%%_*}"
+	if ! installed "$pname"; then
+		sz="$(du -k "$f" | awk '{print $1}')"
+		[ -n "$sz" ] && NEEDKB=$((NEEDKB + sz * 115 / 100))
+	fi
+done
+installed luci-base || NEEDKB=$((NEEDKB + 6144))
 FREEKB="$(df /overlay | awk 'NR==2 {print $4}')"
 # The .run package file itself usually sits on the overlay (e.g. in /root) and
 # is deleted after install - don't count its own footprint against the space
-# it needs. If the package file lives on the same filesystem as /overlay, add
-# its size back before judging.
+# it needs. Paths outside the root filesystem are not on the overlay (/tmp is
+# RAM; /mnt and /media are external mounts) and are skipped.
 if [ -n "${PW_SELF:-}" ] && [ -f "$PW_SELF" ]; then
-	SELFMP="$(df "$PW_SELF" 2>/dev/null | awk 'NR==2 {print $6}')"
-	if [ "$SELFMP" = "/" ] || [ "$SELFMP" = "/overlay" ]; then
-		SELFKM="$(du -k "$PW_SELF" | awk '{print $1}')"
-		[ -n "$SELFKM" ] && FREEKB=$((FREEKB + SELFKM))
-		echo "Overlay free: ${FREEKB}KB (package file's own ${SELFKM}KB counted back)"
-	fi
+	case "$PW_SELF" in
+		/tmp/*|/mnt/*|/media/*|/proc/*|/sys/*|/dev/*) ;;
+		*)
+			SELFKM="$(du -k "$PW_SELF" | awk '{print $1}')"
+			if [ -n "$SELFKM" ]; then
+				FREEKB=$((FREEKB + SELFKM))
+				echo "Note: package file itself occupies ${SELFKM}KB on the overlay - counted back."
+			fi
+			;;
+	esac
 fi
-if [ -n "$FREEKB" ] && [ "$FREEKB" -lt 51200 ]; then
-	echo "ABORT: /overlay free space is ${FREEKB}KB, need at least ~50MB."
+if [ -n "$FREEKB" ] && [ "$FREEKB" -lt "$NEEDKB" ]; then
+	echo "ABORT: /overlay free space is ${FREEKB}KB, but the remaining packages need ~${NEEDKB}KB."
+	echo "Free some space on the router first, then retry."
 	exit 1
 fi
-echo "Overlay free: ${FREEKB}KB"
-
-installed() { opkg list-installed 2>/dev/null | grep -q "^$1 - "; }
+echo "Overlay free: ${FREEKB}KB (remaining packages need ~${NEEDKB}KB)"
 inst() {
 	# inst <ipk-glob> <package-name>
 	if installed "$2"; then

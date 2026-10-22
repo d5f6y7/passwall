@@ -9,7 +9,7 @@
 
 FILE="passwall_26.10.16-dual_mipsel_24kc_openwrt-22.03-mg1300.run"
 URL="https://github.com/d5f6y7/passwall/releases/download/mg1300-dual-26.10.16/${FILE}"
-SHA256="f1e857d2ee7704e330215f77ec1c57a3e7d95d27586663266b835108c1a4840a"
+SHA256="9a67bc848309f9022c779a417f4400cb421fe1af869e217e8570505a1f2f382f"
 DEST="/root/${FILE}"
 
 echo "== PassWall v1 dual-core (sing-box + xray) for GL-MG1300 stock firmware - one-click =="
