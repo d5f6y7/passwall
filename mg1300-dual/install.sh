@@ -106,6 +106,14 @@ inst "luci-app-passwall_*.ipk"     luci-app-passwall
 inst "luci-i18n-passwall-zh-cn_*.ipk" luci-i18n-passwall-zh-cn
 
 # --- 3. wrap up ---
+# PassWall must not come up on its own after a fresh install: opkg's default
+# postinst rc-enables its init scripts, and luci-app-passwall's uci-defaults
+# also register a firewall include. On GL stock firmware an unattended
+# PassWall start can disturb the repeater's forwarding (observed on a real
+# MG1300: repeater up before install, dead after, PassWall never enabled).
+# Disable the autostart; the user starts PassWall from LuCI when they want it.
+/etc/init.d/passwall disable 2>/dev/null
+/etc/init.d/passwall_server disable 2>/dev/null
 rm -rf /tmp/luci-indexcache /tmp/luci-modulecache 2>/dev/null
 /etc/init.d/rpcd restart 2>/dev/null
 /etc/init.d/uhttpd restart 2>/dev/null
