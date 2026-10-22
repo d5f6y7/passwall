@@ -9,7 +9,7 @@
 
 FILE="passwall_26.10.16-dual_mipsel_24kc_openwrt-22.03-mg1300.run"
 URL="https://github.com/d5f6y7/passwall/releases/download/mg1300-dual-26.10.16/${FILE}"
-SHA256="9a67bc848309f9022c779a417f4400cb421fe1af869e217e8570505a1f2f382f"
+SHA256="97a3d850e1acd8345ce578892573426509fd7f93aed25f5a4a84e08825094987"
 DEST="/root/${FILE}"
 
 echo "== PassWall v1 dual-core (sing-box + xray) for GL-MG1300 stock firmware - one-click =="
@@ -60,7 +60,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 fi
 
 chmod +x "${DEST}"
-"${DEST}"
+PW_DELETE_SELF=1 "${DEST}"
 RC=$?
 if [ "${RC}" = "0" ]; then
 	rm -f "${DEST}"

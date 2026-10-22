@@ -26,11 +26,14 @@ KVER="$(uname -r)"
 installed() { opkg list-installed 2>/dev/null | grep -q "^$1 - "; }
 
 # --- free space guard ---
-# Judge by what is actually left to install, not a flat floor: sum the sizes of
-# the bundled ipks whose packages are not installed yet (x1.15 headroom for
-# opkg's working files, +4MB slack; +6MB more if the GL LuCI stash still has
-# to be installed from /etc/luci_ipks). Physical usage on the stock UBIFS
-# overlay tracks the ipk file sizes closely (the payload is pre-compressed).
+# Judge by what is actually left to install, not a flat floor: sum the file
+# sizes of the bundled ipks whose packages are not installed yet, x1.6
+# headroom (UBIFS compression varies by file type; the full set's measured
+# write was ~41MB from ~34MB of ipk files), +4MB slack; +1MB if the GL LuCI
+# stash still has to be installed (its 27 ipks total 536KB, measured).
+# The one-click flow deletes the .run from the overlay right after payload
+# extraction (PW_DELETE_SELF), so the free space measured here is real,
+# install-time space - nothing is "counted back".
 NEEDKB=4096
 for f in "$IPKDIR"/*.ipk; do
 	[ -f "$f" ] || continue
@@ -38,27 +41,11 @@ for f in "$IPKDIR"/*.ipk; do
 	pname="${pname%%_*}"
 	if ! installed "$pname"; then
 		sz="$(du -k "$f" | awk '{print $1}')"
-		[ -n "$sz" ] && NEEDKB=$((NEEDKB + sz * 115 / 100))
+		[ -n "$sz" ] && NEEDKB=$((NEEDKB + sz * 160 / 100))
 	fi
 done
-installed luci-base || NEEDKB=$((NEEDKB + 6144))
+installed luci-base || NEEDKB=$((NEEDKB + 1024))
 FREEKB="$(df /overlay | awk 'NR==2 {print $4}')"
-# The .run package file itself usually sits on the overlay (e.g. in /root) and
-# is deleted after install - don't count its own footprint against the space
-# it needs. Paths outside the root filesystem are not on the overlay (/tmp is
-# RAM; /mnt and /media are external mounts) and are skipped.
-if [ -n "${PW_SELF:-}" ] && [ -f "$PW_SELF" ]; then
-	case "$PW_SELF" in
-		/tmp/*|/mnt/*|/media/*|/proc/*|/sys/*|/dev/*) ;;
-		*)
-			SELFKM="$(du -k "$PW_SELF" | awk '{print $1}')"
-			if [ -n "$SELFKM" ]; then
-				FREEKB=$((FREEKB + SELFKM))
-				echo "Note: package file itself occupies ${SELFKM}KB on the overlay - counted back."
-			fi
-			;;
-	esac
-fi
 if [ -n "$FREEKB" ] && [ "$FREEKB" -lt "$NEEDKB" ]; then
 	echo "ABORT: /overlay free space is ${FREEKB}KB, but the remaining packages need ~${NEEDKB}KB."
 	echo "Free some space on the router first, then retry."

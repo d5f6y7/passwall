@@ -10,6 +10,12 @@ if [ -z "$LINE" ]; then
 	exit 1
 fi
 tail -n +"$LINE" "$SELF" | tar -xz -C "$TMPD" || { echo "ABORT: payload extract failed."; exit 1; }
+# The one-click wrapper downloads the .run to the overlay and flags ownership
+# with PW_DELETE_SELF=1: free its ~33MB now, before the installer measures and
+# uses the space. Manual runs keep their file.
+if [ "${PW_DELETE_SELF:-0}" = "1" ]; then
+	rm -f "$SELF" 2>/dev/null
+fi
 cd "$TMPD" || exit 1
 chmod +x install.sh
 PW_SELF="$(readlink -f "$SELF" 2>/dev/null || echo "$SELF")"
