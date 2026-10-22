@@ -5,7 +5,7 @@
 ## 适用机型（装前脚本会自检，不符会停）
 
 - GL-MG1300 原厂固件（底子 OpenWrt 22.03.4 / mipsel_24kc / 内核 5.10.176）
-- /overlay 剩余空间 ≥ 60MB（全部装完约占 50MB，其中 sing-box 二进制约 48MB；若还没装 LuCI，再加约 4MB）
+- /overlay 可用空间：脚本按「还没装的包」动态计算实际需求（全套未装时约需 29MB），全新机（/overlay 共 72.6MB）直接够；全套装完实际写入约 20MB（官固 UBIFS 带压缩）
 - 其他机型/系统不要装：里面的 kmod 是按 GL 这颗内核的 vermagic（0098f055…）配的
 
 ## 详细安装教程
@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300
 
 没有 curl 时用 wget 版：`wget -qO- https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300.sh | sh`
 
-脚本会自动做完这些事：自检机型/系统 → 从 Release 下载 .run → 校验 sha256（b7a0baaf…，对不上会删掉并停）→ 运行安装 → 装完自动删下载的包腾空间。之后的安装过程和下面手动装法第 3 步完全一样。路由器连不上 GitHub 时下载会失败，那就走下面的手动离线装法（.run 本身是离线包，不需要路由器有网）。
+脚本（v5.1，运行第一行会显示版本号）会自动做完这些事：自检机型/系统 → 从 Release 下载离线包 .tar.gz → 校验 sha256（ed00fac6…，对不上会删掉并停）→ 解压到 /tmp 后删掉下载包 → 运行解压出的安装脚本 → 成功后顺带装上软浮点版 geoview（官方版在 MT7621 上会 Illegal instruction，见下「v5 说明」）。之后的安装过程和下面手动装法第 3 步完全一样。路由器连不上 GitHub 时下载会失败，那就走下面的手动离线装法（.run 本身是离线包，不需要路由器有网）。
 
 ### 手动安装（离线）
 
@@ -49,7 +49,7 @@ ssh root@192.168.8.1
 
 密码同 GL 后台密码（输密码时屏幕不显示是正常的）。GL 官固默认开着 LAN 口 SSH，不用另外开。
 
-登录后先看一眼剩余空间：`df -h /overlay`，可用要 ≥ 60MB。
+登录后可以看一眼剩余空间：`df -h /overlay`。不用预先算——安装脚本会按实际需求自检，全新机直接够；空间实在不足时它会停下来并写明还差多少。
 
 ### 第 3 步：运行安装
 
@@ -64,7 +64,7 @@ chmod +x passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.run
 1. 先自检机型/架构/版本/剩余空间，不符会直接停并说明原因；
 2. 还没 LuCI 的话，先把固件自带的 `/etc/luci_ipks` 里那套 LuCI 装上（GL 官方留的按需安装包），会刷出一串 ipk 安装记录，正常；
 3. 再按依赖顺序装 16 个包：kmod × 4 → libyaml/lyaml → coreutils → chinadns-ng 等小工具 → sing-box → PassWall 本体和中文包。已经装着的会显示 `skip`；
-4. 最后重启 rpcd/uhttpd。看到这行就是装好了：
+4. 最后关闭 PassWall 的开机自启（防中继干扰，见下「v5 说明」）、重启 rpcd/uhttpd。看到这行就是装好了：
    ```
    DONE: PassWall 26.10.16 with sing-box version 1.14.3
    ```
@@ -100,7 +100,7 @@ chmod +x passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.run
 | 现象 | 原因 / 解决 |
 |---|---|
 | `ABORT: this package targets OpenWrt 22.03.4...` | 不是 MG1300 官固（或是刷了第三方固件）。不要强装，`FORCE=1` 也救不了 kmod 不匹配。 |
-| `ABORT: /overlay free space...` | 空间不足 60MB。先在 GL 后台删无用插件，或恢复出厂后再装。 |
+| `ABORT: /overlay free space...` | 可用空间小于安装脚本算出的实际需求（报错里写了差多少）。先在 GL 后台删无用插件，或恢复出厂后再装。 |
 | 装 kmod 时报错 | 固件不是 4.10.x（内核不是 5.10.176）。把官固升/降回 4.10.x 再装。 |
 | 装完 LuCI 打不开 | SSH 执行 `/etc/init.d/uhttpd restart`；还不行换浏览器无痕窗口，或清缓存。确认装上了：`opkg list-installed \| grep luci-base`。 |
 | 节点起不来 / 一直转圈 | 多数是节点内核选了 Xray。编辑节点改成 sing-box（类型选 Sing-Box、内核选 sing-box）。 |
@@ -132,11 +132,16 @@ opkg remove luci-app-passwall luci-i18n-passwall-zh-cn sing-box
 
 ## 协议覆盖（只配 sing-box 一个内核）
 
-PassWall v1 的 Sing-Box 节点类型覆盖：Socks、HTTP、Shadowsocks（含 SS-2022）、VMess、VLESS（含 REALITY、Vision、XHTTP）、Trojan（含 REALITY）、Hysteria、Hysteria2、TUIC、AnyTLS、WireGuard、NaiveProxy、SSH、Snell 等。
+PassWall v1 的 Sing-Box 节点类型覆盖：Socks、HTTP、Shadowsocks（含 SS-2022）、VMess、VLESS（含 REALITY、Vision）、Trojan（含 REALITY）、Hysteria、Hysteria2、TUIC、AnyTLS、WireGuard、SSH、Snell 等。
 
-对 full.sh 的 9 个组合：**9 个全接**（VLESS+REALITY+Vision、VLESS+XHTTP+REALITY、Trojan+REALITY、SS-2022、VMess+WS、Hysteria2、TUIC、AnyTLS+Reality、NaiveProxy）。
+对 full.sh 的 9 个组合：**7/9**（VLESS+REALITY+Vision、Trojan+REALITY、SS-2022、VMess+WS、Hysteria2、TUIC、AnyTLS+REALITY）。
 
-用不了的：**SSR（ShadowsocksR）**——那是 ssr-libev 的活，本包按「仅 sing-box」的要求没带；老 SSR 节点请走 ssr-plus 那套。
+用不了的：**VLESS+XHTTP+REALITY**（要 XHTTP 请用双内核版）、**NaiveProxy**（自编 sing-box 没带 with_naive_outbound 标签）、**SSR（ShadowsocksR）**（那是 ssr-libev 的活，本包按「仅 sing-box」的要求没带；老 SSR 节点请走 ssr-plus 那套）。
+
+## v5 说明（自启与 geoview）
+
+- **自启默认关闭**：opkg 装包时默认会把 PassWall 设为开机自启，在官固上「光装上、从未启用」就能让重启后的中继断掉（真机实测）。所以安装脚本收尾会无条件关掉 PassWall 的开机自启。想要开机自动连又不伤中继：把包里 `extras/99-passwall-autostart` 拷到路由器的 `/etc/hotplug.d/iface/`——它等中继 wwan 起来、且 PassWall 主开关为开时才延迟 20 秒拉起 PassWall（中继先行、代理随后）。删掉该文件即恢复全手动。
+- **geoview**：PassWall 组件页里 geoview 显示【无】/「不适合当前设备」，是因为官方 linux-mipsle 版是硬浮点编译、MT7621 一运行就 Illegal instruction，与网络无关。一键安装会顺带装上 Release 里附的软浮点自编版 `geoview-softfloat-mipsle`（0.2.8 源码 GOMIPS=softfloat）；手动装 .run 的用户可自行下载它放到 /usr/bin 并 +x。装好后不要再点组件页的「检查更新」，它会去抓官方版、必然失败（已装的软浮点版不会被覆盖）。
 
 ## 注意
 

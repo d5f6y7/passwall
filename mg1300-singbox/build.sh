@@ -1,12 +1,14 @@
 #!/bin/sh
-# Assemble the offline .run for GL-MG1300 stock firmware (OpenWrt 22.03.4 / mipsel_24kc).
-# Expects all ipks in ./dl (see README for provenance) plus install.sh and stub.sh here.
+# Assemble the v5 offline packages (sing-box only) for GL-MG1300 stock
+# firmware (OpenWrt 22.03.4 / mipsel_24kc). Expects all ipks in ./dl plus
+# install.sh, stub.sh and extras/ in this directory.
 set -e
 cd "$(dirname "$0")"
 NAME="passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300"
 rm -rf payload "${NAME}.run" "${NAME}.tar.gz"
-mkdir -p payload/ipks
+mkdir -p payload/ipks payload/extras
 cp install.sh payload/
+cp extras/99-passwall-autostart payload/extras/
 IPKS="
 kmod-nf-socket_5.10.176-1_mipsel_24kc.ipk
 kmod-nft-socket_5.10.176-1_mipsel_24kc.ipk
@@ -32,7 +34,7 @@ for f in $IPKS; do
 	fi
 	cp "dl/$f" payload/ipks/
 done
-chmod +x payload/install.sh
+chmod +x payload/install.sh payload/extras/99-passwall-autostart
 tar --numeric-owner --owner=0 --group=0 -czf payload.tar.gz -C payload .
 cat stub.sh payload.tar.gz > "${NAME}.run"
 chmod +x "${NAME}.run"
