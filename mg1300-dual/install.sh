@@ -1,13 +1,24 @@
 #!/bin/sh
-# PassWall v1 dual-core (sing-box + xray) offline installer for GL.iNet GL-MG1300 stock firmware.
+# PassWall v1 dual-core (sing-box + xray) offline installer v5.0 for GL.iNet GL-MG1300 stock firmware.
 # Target: OpenWrt 22.03.4 / mipsel_24kc / kernel 5.10.176 (GL stock 4.10.x).
 # Everything installs from local ipks in this directory - no network, no opkg update.
+#
+# Design rules carried out of the v1-v4 failures (see README "What v5 fixed"):
+#  - The free-space check only ever trusts space that is free RIGHT NOW.
+#    Nothing is "added back": not the package file (both entry paths delete
+#    it before this script runs), not anything that would free up later.
+#    v3's add-back passed its own check and still filled a fresh router to
+#    0KB mid-install; the demand model below is the one that survived
+#    contact with real hardware.
+#  - PassWall's autostart is disabled at the end, unconditionally: opkg's
+#    default postinst enables it, and on GL stock firmware an unattended
+#    boot-time start can disturb the repeater.
 set -u
 cd "$(dirname "$0")" || exit 1
 IPKDIR="."
 [ -d ./ipks ] && IPKDIR="./ipks"
 
-echo "== PassWall v1 dual-core (sing-box + xray) for GL-MG1300 stock firmware =="
+echo "== PassWall v1 dual-core (sing-box + xray) for GL-MG1300 stock firmware - installer v5.0 =="
 
 # --- platform guard ---
 . /etc/openwrt_release
@@ -26,14 +37,12 @@ KVER="$(uname -r)"
 installed() { opkg list-installed 2>/dev/null | grep -q "^$1 - "; }
 
 # --- free space guard ---
-# Judge by what is actually left to install, not a flat floor: sum the file
-# sizes of the bundled ipks whose packages are not installed yet, x1.6
-# headroom (UBIFS compression varies by file type; the full set's measured
-# write was ~41MB from ~34MB of ipk files), +4MB slack; +1MB if the GL LuCI
-# stash still has to be installed (its 27 ipks total 536KB, measured).
-# The one-click flow deletes the .run from the overlay right after payload
-# extraction (PW_DELETE_SELF), so the free space measured here is real,
-# install-time space - nothing is "counted back".
+# Demand = what is actually left to install: sum the file sizes of the
+# bundled ipks whose packages are not installed yet, x1.6 headroom (the
+# full set's measured on-disk write was ~43.7MB from ~27.3MB of ipk files),
+# +4MB slack; +1MB if the GL LuCI stash still has to be installed (its 27
+# ipks total 536KB, measured). Measured free space is whatever df reports
+# at this moment - the download was already deleted by the entry path.
 NEEDKB=4096
 for f in "$IPKDIR"/*.ipk; do
 	[ -f "$f" ] || continue
@@ -46,7 +55,9 @@ for f in "$IPKDIR"/*.ipk; do
 done
 installed luci-base || NEEDKB=$((NEEDKB + 1024))
 FREEKB="$(df /overlay | awk 'NR==2 {print $4}')"
-if [ -n "$FREEKB" ] && [ "$FREEKB" -lt "$NEEDKB" ]; then
+if [ -z "$FREEKB" ]; then
+	echo "WARN: could not read /overlay free space; skipping the space check."
+elif [ "$FREEKB" -lt "$NEEDKB" ]; then
 	echo "ABORT: /overlay free space is ${FREEKB}KB, but the remaining packages need ~${NEEDKB}KB."
 	echo "Free some space on the router first, then retry."
 	exit 1
@@ -111,7 +122,8 @@ inst "luci-i18n-passwall-zh-cn_*.ipk" luci-i18n-passwall-zh-cn
 # also register a firewall include. On GL stock firmware an unattended
 # PassWall start can disturb the repeater's forwarding (observed on a real
 # MG1300: repeater up before install, dead after, PassWall never enabled).
-# Disable the autostart; the user starts PassWall from LuCI when they want it.
+# Disable the autostart; the user starts PassWall from LuCI when they want
+# it, or installs the optional relay-aware hook from extras/ (see README).
 /etc/init.d/passwall disable 2>/dev/null
 /etc/init.d/passwall_server disable 2>/dev/null
 rm -rf /tmp/luci-indexcache /tmp/luci-modulecache 2>/dev/null
@@ -125,6 +137,9 @@ if installed luci-app-passwall && [ -x /usr/bin/sing-box ] && [ -x /usr/bin/xray
 	echo "Open LuCI -> Services -> PassWall. Dual-core build: both the sing-box"
 	echo "and the xray core are installed - Sing-Box-type and Xray-type nodes"
 	echo "both work (XHTTP goes through the Xray type)."
+	echo "NOTE: PassWall autostart is OFF on purpose (relay-safe). It will not"
+	echo "start by itself at boot; enable it in LuCI when you want it, or add"
+	echo "the optional relay-aware autostart hook from the extras/ folder."
 else
 	echo "FINISHED WITH WARNINGS - check the WARN lines above."
 fi
