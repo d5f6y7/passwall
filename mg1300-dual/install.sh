@@ -29,6 +29,18 @@ KVER="$(uname -r)"
 # geoip+geosite 27.8->7.2MB at gzip-9). 50MB free is a safe floor; LuCI stash
 # adds ~4MB logical if LuCI is absent.
 FREEKB="$(df /overlay | awk 'NR==2 {print $4}')"
+# The .run package file itself usually sits on the overlay (e.g. in /root) and
+# is deleted after install - don't count its own footprint against the space
+# it needs. If the package file lives on the same filesystem as /overlay, add
+# its size back before judging.
+if [ -n "${PW_SELF:-}" ] && [ -f "$PW_SELF" ]; then
+	SELFMP="$(df "$PW_SELF" 2>/dev/null | awk 'NR==2 {print $6}')"
+	if [ "$SELFMP" = "/" ] || [ "$SELFMP" = "/overlay" ]; then
+		SELFKM="$(du -k "$PW_SELF" | awk '{print $1}')"
+		[ -n "$SELFKM" ] && FREEKB=$((FREEKB + SELFKM))
+		echo "Overlay free: ${FREEKB}KB (package file's own ${SELFKM}KB counted back)"
+	fi
+fi
 if [ -n "$FREEKB" ] && [ "$FREEKB" -lt 51200 ]; then
 	echo "ABORT: /overlay free space is ${FREEKB}KB, need at least ~50MB."
 	exit 1

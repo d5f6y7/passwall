@@ -12,6 +12,8 @@ fi
 tail -n +"$LINE" "$SELF" | tar -xz -C "$TMPD" || { echo "ABORT: payload extract failed."; exit 1; }
 cd "$TMPD" || exit 1
 chmod +x install.sh
+PW_SELF="$(readlink -f "$SELF" 2>/dev/null || echo "$SELF")"
+export PW_SELF
 FORCE="${FORCE:-0}" ./install.sh
 RC=$?
 exit $RC
