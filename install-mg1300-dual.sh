@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-click installer: PassWall v1 dual-core (sing-box + xray) for GL.iNet GL-MG1300 stock firmware 4.10.x.
 # Downloads the self-extracting offline package (.run) from the GitHub release,
-# verifies its sha256, then runs it. The package itself installs fully offline.
+# verifies its sha256, extracts its payload to /tmp, deletes the download, then runs the extracted installer. The install itself is fully offline.
 #
 # Usage (SSH into the router first):
 #   curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300-dual.sh | sh
@@ -59,13 +59,37 @@ if command -v sha256sum >/dev/null 2>&1; then
 	rm -f /tmp/pw-mg1300-dual.sha256
 fi
 
-chmod +x "${DEST}"
-PW_DELETE_SELF=1 "${DEST}"
+# Extract the payload here instead of executing the .run in place: a shell
+# running a script keeps that file open, so deleting the .run from inside
+# itself would not actually free its ~33MB on the overlay until the process
+# exits - too late for the installer's space check. Extract to /tmp (RAM),
+# delete the download for real, then run the extracted installer.
+WORK="$(mktemp -d /tmp/pw-dual.XXXXXX)" || {
+	echo "ABORT: cannot create a temp directory."
+	exit 1
+}
+LINE="$(awk '/^__PAYLOAD_BELOW__$/ {print NR + 1; exit 0}' "${DEST}")"
+if [ -z "${LINE}" ]; then
+	echo "ABORT: payload marker not found - the downloaded package is corrupted."
+	rm -rf "${WORK}"
+	exit 1
+fi
+if ! tail -n +"${LINE}" "${DEST}" | tar -xz -C "${WORK}"; then
+	echo "ABORT: payload extract failed."
+	rm -rf "${WORK}"
+	exit 1
+fi
+rm -f "${DEST}"
+echo "Payload extracted; the downloaded package was deleted to free overlay space."
+cd "${WORK}" || exit 1
+chmod +x install.sh
+./install.sh
 RC=$?
+cd /
+rm -rf "${WORK}"
 if [ "${RC}" = "0" ]; then
-	rm -f "${DEST}"
-	echo "Cleaned up the downloaded package (re-run this one-click to reinstall)."
+	echo "Done. (Re-run this one-click to reinstall.)"
 else
-	echo "Installer exited with code ${RC}; the package file is kept at ${DEST} for retry."
+	echo "Installer exited with code ${RC}; re-run this one-click to retry (it downloads the package again)."
 fi
 exit ${RC}
