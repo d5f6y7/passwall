@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300
 
 没有 curl 时用 wget 版：`wget -qO- https://raw.githubusercontent.com/d5f6y7/passwall/main/install-mg1300.sh | sh`
 
-脚本（v5.1，运行第一行会显示版本号）会自动做完这些事：自检机型/系统 → 从 Release 下载离线包 .tar.gz → 校验 sha256（ed00fac6…，对不上会删掉并停）→ 解压到 /tmp 后删掉下载包 → 运行解压出的安装脚本 → 成功后顺带装上软浮点版 geoview（官方版在 MT7621 上会 Illegal instruction，见下「v5 说明」）。之后的安装过程和下面手动装法第 3 步完全一样。路由器连不上 GitHub 时下载会失败，那就走下面的手动离线装法（.run 本身是离线包，不需要路由器有网）。
+脚本（v5.3，运行第一行会显示版本号）会自动做完这些事：自检机型/系统 → 从 Release 下载离线包 .tar.gz → 校验 sha256（d05001e3…，对不上会删掉并停）→ 解压到 /tmp 后删掉下载包 → 运行解压出的安装脚本 → 成功后顺带装上软浮点版 geoview（官方版在 MT7621 上会 Illegal instruction，见下「v5 说明」）。之后的安装过程和下面手动装法第 3 步完全一样。路由器连不上 GitHub 时下载会失败，那就走下面的手动离线装法（.run 本身是离线包，不需要路由器有网）。
 
 ### 手动安装（离线）
 
@@ -64,7 +64,7 @@ chmod +x passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.run
 1. 先自检机型/架构/版本/剩余空间，不符会直接停并说明原因；
 2. 还没 LuCI 的话，先把固件自带的 `/etc/luci_ipks` 里那套 LuCI 装上（GL 官方留的按需安装包），会刷出一串 ipk 安装记录，正常；
 3. 再按依赖顺序装 16 个包：kmod × 4 → libyaml/lyaml → coreutils → chinadns-ng 等小工具 → sing-box → PassWall 本体和中文包。已经装着的会显示 `skip`；
-4. 最后关闭 PassWall 的开机自启（防中继干扰，见下「v5 说明」）、重启 rpcd/uhttpd。看到这行就是装好了：
+4. 最后关闭 PassWall 的开机自启（防中继干扰，见下「v5 说明」）、装上中继感知自启钩子、重启 rpcd/uhttpd。看到这行就是装好了：
    ```
    DONE: PassWall 26.10.16 with sing-box version 1.14.3
    ```
@@ -140,8 +140,9 @@ PassWall v1 的 Sing-Box 节点类型覆盖：Socks、HTTP、Shadowsocks（含 S
 
 ## v5 说明（自启与 geoview）
 
-- **自启默认关闭**：opkg 装包时默认会把 PassWall 设为开机自启，在官固上「光装上、从未启用」就能让重启后的中继断掉（真机实测）。所以安装脚本收尾会无条件关掉 PassWall 的开机自启。想要开机自动连又不伤中继：把包里 `extras/99-passwall-autostart` 拷到路由器的 `/etc/hotplug.d/iface/`——它等中继 wwan 起来、且 PassWall 主开关为开时才延迟 20 秒拉起 PassWall（中继先行、代理随后）。删掉该文件即恢复全手动。
+- **自启与中继钩子**：opkg 装包时默认会把 PassWall 设为开机自启，在官固上「光装上、从未启用」就能让重启后的中继断掉（真机实测）。所以安装脚本收尾会无条件关掉 PassWall 的开机自启；同时默认把中继感知钩子装到 `/etc/hotplug.d/iface/99-passwall-autostart`：它等中继 wwan 起来、且 PassWall 主开关为开时才延迟 20 秒拉起 PassWall（中继先行、代理随后）。在 LuCI 里启用一次 PassWall 后，重启即全自动；删掉钩子文件即恢复全手动。
 - **geoview**：PassWall 组件页里 geoview 显示【无】/「不适合当前设备」，是因为官方 linux-mipsle 版是硬浮点编译、MT7621 一运行就 Illegal instruction，与网络无关。一键安装会顺带装上 Release 里附的软浮点自编版 `geoview-softfloat-mipsle`（0.2.8 源码 GOMIPS=softfloat）；手动装 .run 的用户可自行下载它放到 /usr/bin 并 +x。装好后不要再点组件页的「检查更新」，它会去抓官方版、必然失败（已装的软浮点版不会被覆盖）。
+- **百度直连名单**（installer v5.1 起）：开 GFW 列表模式时 ChinaDNS-NG 会把 www.baidu.com 回成 NXDOMAIN（其 CNAME 目标 a.shifen.com 不在任何内置名单、跨组判定丢弃答案，真机实测）。安装脚本收尾会把 `baidu.com`、`shifen.com` 幂等写入 `/etc/passwall/rules/direct_host`（直连名单默认启用、优先级最高），装完开 GFW 模式百度也正常。不需要这两行的话，装后自行删掉即可。
 
 ## 注意
 

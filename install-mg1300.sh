@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-click installer v5.1: PassWall v1 (sing-box only) for GL.iNet GL-MG1300 stock firmware 4.10.x.
+# One-click installer v5.3: PassWall v1 (sing-box only) for GL.iNet GL-MG1300 stock firmware 4.10.x.
 # Downloads the offline package (.tar.gz) from the GitHub release, verifies its
 # sha256, extracts it to /tmp (RAM), deletes the download for real, then runs
 # the extracted installer. The install itself is fully offline.
@@ -20,12 +20,12 @@
 
 FILE="passwall_26.10.16-singbox_mipsel_24kc_openwrt-22.03-mg1300.tar.gz"
 URL="${PW_PKG_URL:-https://github.com/d5f6y7/passwall/releases/download/mg1300-sb-26.10.16/${FILE}}"
-SHA256="ed00fac63878caf84d5119e10d54877533657c7d7ca152beb34542e5f5d47f78"
+SHA256="d05001e3c898a6ea48c6ff84a615f1f0f884899ab79eb60c5d2b560c86295d94"
 GEOVIEW_URL="${PW_GEOVIEW_URL:-https://github.com/d5f6y7/passwall/releases/download/mg1300-sb-26.10.16/geoview-softfloat-mipsle}"
 GEOVIEW_SHA256="dea7b3047bde2d7446a1a44bd4838bd46c44298e82cbceccb6ee05c973ec33ee"
 DEST="/root/${FILE}"
 
-echo "== PassWall v1 (sing-box only) for GL-MG1300 stock firmware - one-click v5.1 =="
+echo "== PassWall v1 (sing-box only) for GL-MG1300 stock firmware - one-click v5.3 =="
 
 if [ "$(id -u)" != "0" ]; then
 	echo "ABORT: run as root."
